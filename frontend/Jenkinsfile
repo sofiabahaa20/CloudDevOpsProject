@@ -1,0 +1,12 @@
+@Library('clouddevops-shared-lib') _
+
+microservicePipeline(
+    serviceName : 'frontend',
+    serviceDir  : 'frontend',
+    ecrRepo     : 'clouddevops-frontend',
+    manifestFile: '08-frontend.yaml',
+    awsRegion   : 'us-east-1',
+    accountId   : '000000000000',   // replace with your AWS account ID
+    gitRepo     : 'github.com/sofiabahaa20/CloudDevOpsProject.git',
+    gitBranch   : 'main'
+)

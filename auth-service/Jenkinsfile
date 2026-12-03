@@ -1,0 +1,12 @@
+@Library('clouddevops-shared-lib') _
+
+microservicePipeline(
+    serviceName : 'auth-service',
+    serviceDir  : 'auth-service',
+    ecrRepo     : 'clouddevops-auth',
+    manifestFile: '06-auth.yaml',
+    awsRegion   : 'us-east-1',
+    accountId   : '000000000000',   // replace with your AWS account ID
+    gitRepo     : 'github.com/sofiabahaa20/CloudDevOpsProject.git',
+    gitBranch   : 'main'
+)
