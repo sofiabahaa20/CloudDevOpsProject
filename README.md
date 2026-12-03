@@ -543,3 +543,29 @@ The repository is organized by microservice.
 ```
 
 ---
+
+## Testing Terraform locally with Floci
+
+The Terraform code in `terraform/` was tested against Floci, a local AWS emulator, instead of a real AWS account.
+
+**Run Floci** (Docker): start the `floci/floci` and `floci/floci-ui` containers (API on port 4566, UI on port 4500).
+
+**Apply the project on Floci:**
+
+```bash
+export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1
+aws ec2 create-key-pair --key-name clouddevops-key --endpoint-url http://localhost:4566 \
+  --query KeyMaterial --output text > clouddevops-key.pem
+
+cd terraform
+cp floci_override.tf.example floci_override.tf   # points the provider to Floci + local state
+terraform init -reconfigure
+terraform apply
+```
+
+**Result:** 40 resources created: VPC, 2 public and 2 private subnets, internet gateway, NAT gateway, route tables, network ACLs, Jenkins security group, Jenkins EC2 instance, EKS cluster with 2 node groups, and 3 ECR repositories.
+
+**Notes:**
+- `floci_override.tf` is git-ignored. Do not copy it when deploying to real AWS.
+- For real AWS, set a real S3 bucket name in `backend.tf` and keep the DynamoDB lock table.
+- `jenkins_public_ip` is an address inside Floci's emulated VPC, not a reachable machine.
