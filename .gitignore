@@ -32,3 +32,4 @@ ProjectTasks.pdf
 *.tfstate
 *.tfstate.*
 *.tfvars
+terraform/floci_override.tf
