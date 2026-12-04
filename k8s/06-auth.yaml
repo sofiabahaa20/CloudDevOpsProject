@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: auth
-          image: <ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/clouddevops-auth:latest
+          image: 000000000000.dkr.ecr.us-east-1.localhost:4566/clouddevops-auth:2
           ports:
             - containerPort: 5000
           envFrom:
