@@ -5,7 +5,7 @@ def call(Map config) {
         agent any
 
         environment {
-            REGISTRY  = "${config.accountId}.dkr.ecr.${config.awsRegion}.amazonaws.com"
+            REGISTRY  = "${env.ECR_REGISTRY ?: config.accountId + '.dkr.ecr.' + config.awsRegion + '.amazonaws.com'}"
             IMAGE     = "${REGISTRY}/${config.ecrRepo}"
             IMAGE_TAG = "${env.BUILD_NUMBER}"
         }
@@ -62,7 +62,7 @@ def call(Map config) {
                             git config user.name "jenkins"
                             git add k8s/${config.manifestFile}
                             git commit -m "Update ${config.serviceName} image to ${IMAGE_TAG}" || echo "No changes"
-                            git push https://\${GIT_USER}:\${GIT_TOKEN}@${config.gitRepo} HEAD:${config.gitBranch}
+                            git push https://\${GIT_USER}:\${GIT_TOKEN}@${config.gitRepo} HEAD:${env.GIT_PUSH_BRANCH ?: config.gitBranch}
                         """
                     }
                 }
