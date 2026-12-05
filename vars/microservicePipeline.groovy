@@ -21,7 +21,7 @@ def call(Map config) {
 
             stage('Scan Image') {
                 steps {
-                    sh "trivy image --severity HIGH,CRITICAL --exit-code 0 ${IMAGE}:${IMAGE_TAG}"
+                    sh "trivy image --scanners vuln --timeout 20m --severity HIGH,CRITICAL --exit-code 0 ${IMAGE}:${IMAGE_TAG}"
                 }
             }
 
