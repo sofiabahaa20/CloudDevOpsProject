@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: roadmap
-          image: <ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/clouddevops-roadmap:latest
+          image: 000000000000.dkr.ecr.us-east-1.localhost:4566/clouddevops-roadmap:4
           ports:
             - containerPort: 8080
           readinessProbe:
