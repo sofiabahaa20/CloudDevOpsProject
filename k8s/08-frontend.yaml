@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: <ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/clouddevops-frontend:latest
+          image: 000000000000.dkr.ecr.us-east-1.localhost:4566/clouddevops-frontend:1
           ports:
             - containerPort: 3000
           envFrom:
