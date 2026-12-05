@@ -62,6 +62,9 @@ def call(Map config) {
                             git config user.name "jenkins"
                             git add k8s/${config.manifestFile}
                             git commit -m "Update ${config.serviceName} image to ${IMAGE_TAG}" || echo "No changes"
+                            if git fetch https://\${GIT_USER}:\${GIT_TOKEN}@${config.gitRepo} refs/heads/${env.GIT_PUSH_BRANCH ?: config.gitBranch}; then
+                                git rebase -X theirs FETCH_HEAD
+                            fi
                             git push https://\${GIT_USER}:\${GIT_TOKEN}@${config.gitRepo} HEAD:refs/heads/${env.GIT_PUSH_BRANCH ?: config.gitBranch}
                         """
                     }
