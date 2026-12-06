@@ -4,553 +4,125 @@
   <img src="frontend/public/images/ivolve-logo.png" height="100"/>
 </p>
 
-<h1 align="center" style="font-family: 'Poppins', sans-serif; color: #e0e0e0; font-size: 2.8rem;">
-   DevOps Project
-</h1>
+<h1 align="center">CloudDevOpsProject</h1>
 
-<h3 align="center" style="font-family: 'Poppins', sans-serif; color: #b0bec5;">
-  In Collaboration with iVolve Technologies
-</h3>
+<h3 align="center">NTI × iVolve Technologies – DevOps Final Project</h3>
 
-<p align="center" style="max-width: 700px; font-size: 1.1rem; color: #cfd8dc;">
-  This project represents the culmination of the DevOps training at the National Telecommunication Institute (NTI),
-  in partnership with iVolve Technologies. 
-</p>
+A microservices web application (registration, login, DevOps roadmap page) taken through a complete DevOps workflow: containerization, infrastructure as code, configuration management, Kubernetes, CI with Jenkins, and GitOps delivery with ArgoCD.
+
+> **Important – how this project was run.** No real AWS account was used. The AWS resources were provisioned against **Floci**, a local AWS emulator, and the Kubernetes workloads run on a local **kind** cluster on a RHEL VM. Everything that was and was not executed is listed in [Notes and limitations](#notes-and-limitations).
 
 ---
 
-A simple microservices-based web application designed as a DevOps practice project. The application provides user registration and authentication, followed by a main DevOps Roadmap page after successful login. The project is implemented using multiple microservices, with each service responsible for a specific part of the application. The application is containerized using Docker. Each microservice contains its own `Dockerfile` and can be built and deployed independently.
+## Table of contents
+
+1. [Architecture](#1-architecture)
+2. [Repository structure](#2-repository-structure)
+3. [Task 1 – GitHub repository](#task-1--github-repository)
+4. [Task 2 – Docker and Docker Compose](#task-2--docker-and-docker-compose)
+5. [Task 3 – Terraform (on Floci)](#task-3--terraform-on-floci)
+6. [Task 4 – Ansible](#task-4--ansible)
+7. [Task 5 – Kubernetes](#task-5--kubernetes)
+8. [Task 6 – Jenkins pipelines and shared library](#task-6--jenkins-pipelines-and-shared-library)
+9. [Task 7 – ArgoCD](#task-7--argocd)
+10. [Notes and limitations](#notes-and-limitations)
 
 ---
 
 ## 1. Architecture
 
-The application follows a microservices architecture consisting of:
-
-* **Frontend Service** – Provides the web interface and handles user interaction.
-* **Auth Service** – Handles user registration and login.
-* **Roadmap Service** – Provides the DevOps Roadmap/main application functionality.
-* **MySQL** – Stores user account information.
-
-### High-Level Architecture
-
 ```text
-                         ┌─────────────────────┐
-                         │       Browser       │
-                         └──────────┬──────────┘
-                                    │
-                                    │ HTTP
-                                    ▼
-                         ┌─────────────────────┐
-                         │   Frontend Service  │
-                         │      Node.js        │
-                         └──────────┬──────────┘
-                                    │
-                         ┌──────────┴──────────┐
-                         │                     │
-                         │ HTTP                │ HTTP
-                         ▼                     ▼
-                ┌─────────────────┐   ┌──────────────────┐
-                │   Auth Service  │   │ Roadmap Service  │
-                │      Java       │   │     Python       │
-                └────────┬────────┘   └──────────────────┘
-                         │                      
-                         │                      
-                         ▼                      
-                ┌─────────────────┐   
-                │      MySQL      │   
-                └─────────────────┘   
+                    ┌──────────────┐
+                    │   Browser    │
+                    └──────┬───────┘
+                           │ HTTP
+                    ┌──────▼───────┐
+                    │   Frontend   │  Node.js / Express / EJS  (port 3000)
+                    └──┬────────┬──┘
+                       │        │
+              ┌────────▼──┐  ┌──▼──────────┐
+              │   Auth    │  │   Roadmap   │
+              │  Python   │  │    Java     │
+              │ (port 5000)│  │ (port 8080) │
+              └─────┬─────┘  └─────────────┘
+                    │
+              ┌─────▼─────┐
+              │   MySQL   │  (port 3306)
+              └───────────┘
 ```
+
+| Service | Technology | Port | Responsibility |
+| --- | --- | --- | --- |
+| Frontend | Node.js / Express / EJS | 3000 | Web UI, talks to the other services |
+| Auth Service | Python (gunicorn) | 5000 | Registration and login, the only service that talks to MySQL |
+| Roadmap Service | Java (Maven build, `java -jar app.jar`) | 8080 | Roadmap data, health at `/actuator/health` |
+| MySQL | MySQL 8.4 | 3306 | Stores user accounts |
+
+Configuration is passed through environment variables (`AUTH_SERVICE_URL`, `ROADMAP_SERVICE_URL` for the frontend; `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` for the auth service). No real secrets are committed.
 
 ---
 
-## 2. Services
-
-The project contains three application microservices.
-
-| Service         | Technology              | Responsibility                                 |
-| --------------- | ------------------------ | ----------------------------------------------- |
-| Frontend        | Node.js / Express / EJS  | Web UI and communication with backend services |
-| Auth Service    | Java                      | User registration and authentication           |
-| Roadmap Service | Python                    | DevOps roadmap/application data                |
-
-The databases are external dependencies of the microservices.
-
-| Database       | Type       | Used By         | Purpose                         |
-| -------------- | ---------- | ---------------- | -------------------------------- |
-| MySQL          | Relational | Auth Service     | Stores registered users         |
-
----
-
-## 3. Frontend Service
-
-The frontend is responsible for providing the user interface.
-
-It contains two main pages:
-
-### Authentication Page
-
-Users can:
-
-* Create an account
-* Log in
-* Submit their credentials to the Auth Service
-
-### Roadmap Page
-
-After successful authentication, the user is redirected to the main application page containing the DevOps Roadmap.
-
-### Technology
-
-* Node.js
-* Express.js
-* EJS
-* HTML
-* CSS
-
-### Directory Structure
-
-```text
-frontend/
-├── Dockerfile
-├── package.json
-├── server.js
-├── public/
-│   ├── css/
-│   │   └── style.css
-│   └── images/
-│       ├── ivolve-logo.png
-│       └── nti-logo.png
-└── views/
-    ├── auth.ejs
-    ├── error.ejs
-    └── roadmap.ejs
-```
-
-### Port
-
-```text
-Frontend: 3000
-```
-
-The frontend listens for incoming HTTP requests on the configured port.
-
-### Environment Variables
-
-The frontend requires the following environment variables:
-
-```text
-AUTH_SERVICE_URL=<AUTH_SERVICE_URL>
-ROADMAP_SERVICE_URL=<ROADMAP_SERVICE_URL>
-```
-
-Example:
-
-```text
-AUTH_SERVICE_URL=http://auth-service:<AUTH_SERVICE_PORT>
-ROADMAP_SERVICE_URL=http://roadmap-service:<ROADMAP_SERVICE_PORT>
-```
-
-> The actual values should be provided through the deployment environment.
-
----
-
-## 4. Auth Service
-
-The Auth Service is responsible for user authentication and account management.
-
-It handles:
-
-* User registration
-* User login
-* Credential validation
-* Password storage
-* Communication with MySQL
-
-The Auth Service is the **only service that communicates directly with the MySQL database** for user account information.
-
-### Responsibilities
-
-```text
-Signup
-   │
-   ▼
-Auth Service
-   │
-   ▼
-MySQL
-   │
-   ▼
-User Created
-```
-
-For login:
-
-```text
-User
- │
- ▼
-Frontend
- │
- ▼
-Auth Service
- │
- ▼
-MySQL
- │
- ▼
-Credentials Validated
-```
-
-### Technology
-
-* Java
-* Spring Boot
-* MySQL
-
-### Port
-
-```text
-Auth Service: 5000
-```
-
-### Environment Variables
-
-The Auth Service requires database connection information.
-
-```text
-DB_HOST=<MYSQL_HOST>
-DB_PORT=<MYSQL_PORT>
-DB_NAME=<MYSQL_DATABASE>
-DB_USER=<MYSQL_USERNAME>
-DB_PASSWORD=<MYSQL_PASSWORD>
-```
-
-Example:
-
-```text
-DB_HOST=mysql
-DB_PORT=3306
-DB_NAME=ivolve
-DB_USER=ibrahim
-DB_PASSWORD=REPLACE_ME_USER_PASSWORD
-```
-
----
-
-## 5. Roadmap Service
-
-The Roadmap Service provides the data and functionality used by the main DevOps Roadmap page.
-
-It is separated from the authentication functionality so that roadmap/application functionality can be developed and deployed independently from user authentication.
-
-### Responsibilities
-
-* Provide roadmap data
-* Process roadmap-related requests
-* Return roadmap information to the frontend
-
-### Technology
-
-* Python
-* Flask/FastAPI
-
-### Port
-
-```text
-Roadmap Service: 8080
-```
-
----
-
-## 6. Database Architecture
-
-The application uses MySQL to store user information.
-
-The Auth Service communicates directly with MySQL.
-
-**Database**
-
-```text
-ivolve
-```
-
-**Table**
-
-```text
-users
-```
-
-**User Information**
-
-The user database contains information such as:
-
-```text
-username
-password_hash
-```
----
-
-## 7. Service Communication
-
-The frontend acts as the entry point for users.
-
-Backend communication follows this model:
-
-```text
-Browser
-   │
-   ▼
-Frontend
-   │
-   ├──────────────► Auth Service ─────────────► MySQL
-   │
-   └──────────────► Roadmap Service
-```
-
-The frontend does not communicate directly with the databases.
-
-This provides separation between:
-
-* User interface
-* Authentication
-* Application functionality
-* Data storage
-
----
-
-## 8. Authentication Flow
-
-### User Registration
-
-```text
-1. User opens the application.
-2. User enters username and password.
-3. Frontend receives the registration request.
-4. Frontend sends the request to the Auth Service.
-5. Auth Service validates the request.
-6. Auth Service stores the user in MySQL.
-7. Auth Service returns the result to the Frontend.
-8. Frontend displays the result to the user.
-```
-
-### User Login
-
-```text
-1. User enters email and password.
-2. Frontend sends the credentials to the Auth Service.
-3. Auth Service checks MySQL.
-4. Credentials are validated.
-5. Auth Service returns the authentication result.
-6. Frontend allows the user to access the main application page.
-```
-
----
-
-## 9. API Endpoints
-
-The exact endpoints should match the implementation in each service.
-
-### Auth Service
-
-Typical endpoints:
-
-| Method | Endpoint  | Description                   |
-| ------ | --------- | ------------------------------ |
-| POST   | `/signup` | Create a new user             |
-| POST   | `/login`  | Authenticate an existing user |
-
-Example signup request:
-
-```json
-{
-  "username": "john@example.com",
-  "password": "********"
-}
-```
-
-Example login request:
-
-```json
-{
-  "username": "john@example.com",
-  "password": "********"
-}
-```
-
-### Roadmap Service
-
-Typical endpoints:
-
-| Method | Endpoint   | Description                  |
-| ------ | ---------- | ------------------------------ |
-| GET    | `/roadmap` | Retrieve roadmap information |
-| GET    | `/health`  | Service health check         |
-
-> Update this section if the actual API paths differ.
-
----
-
-## 10. Ports
-
-The following table should be kept synchronized with the application configuration.
-
-| Component       |                     Port | Protocol | Purpose              |
-| --------------- | ------------------------: | -------- | --------------------- |
-| Frontend        |                    `3000` | HTTP     | Web application      |
-| Auth Service    |                    `5000` | HTTP     | Authentication API   |
-| Roadmap Service |                    `8080` | HTTP     | Roadmap API          |
-| MySQL           |                    `3306` | TCP      | User database        |
-
----
-
-## 11. Environment Variables
-
-Configuration should be provided through environment variables instead of hardcoding values into the application.
-
-### Frontend
-
-```text
-AUTH_SERVICE_URL=<AUTH_SERVICE_URL>
-ROADMAP_SERVICE_URL=<ROADMAP_SERVICE_URL>
-```
-
-### Auth Service
-
-```text
-DB_HOST=<MYSQL_HOST>
-DB_PORT=<MYSQL_PORT>
-DB_NAME=<MYSQL_DATABASE>
-DB_USER=<MYSQL_USERNAME>
-DB_PASSWORD=<MYSQL_PASSWORD>
-```
-
----
-
-## 12. Docker
-
-Each microservice has its own Dockerfile.
-
-The services are designed to be containerized independently.
-
-Example repository structure:
-
-```text
-project/
-│
-├── frontend/
-│   ├── Dockerfile
-│   ├── package.json
-│   ├── server.js
-│   └── ...
-│
-├── auth-service/
-│   ├── Dockerfile
-│   ├── pom.xml
-│   └── ...
-│
-├── roadmap-service/
-│   ├── Dockerfile
-│   ├── requirements.txt
-│   └── ...
-│
-└── README.md
-```
-
-Each Dockerfile is responsible for:
-
-1. Selecting the required base image.
-2. Installing application dependencies.
-3. Copying the application source code.
-4. Configuring the application.
-5. Exposing the required application port.
-6. Starting the microservice.
-
-### Building an Image
-
-From a service directory:
-
-```bash
-docker build -t <service-name>:latest .
-```
-
-Example:
-
-```bash
-cd frontend
-docker build -t frontend:latest .
-```
-
-The same approach can be used for the other services.
-
----
-
-## 13. Running the Services Independently
-
-Because the services are independent, each service can be built and run separately.
-
-Example:
-
-```bash
-docker build -t frontend:latest ./frontend
-docker build -t auth-service:latest ./auth-service
-docker build -t roadmap-service:latest ./roadmap-service
-```
-
-When running the containers, provide the required environment variables.
-
-Example:
-
-```bash
-docker run \
-  -p <FRONTEND_PORT>:<FRONTEND_PORT> \
-  -e AUTH_SERVICE_URL=<AUTH_SERVICE_URL> \
-  -e ROADMAP_SERVICE_URL=<ROADMAP_SERVICE_URL> \
-  frontend:latest
-```
-
-Database services must be available before starting the microservices that depend on them.
-
----
-
-## 14. Repository Structure
-
-The repository is organized by microservice.
+## 2. Repository structure
 
 ```text
 .
-├── frontend/
-│   ├── Dockerfile
-│   ├── package.json
-│   ├── server.js
-│   ├── public/
-│   │   └── css/
-│   │       └── style.css
-│   └── views/
-│       ├── auth.ejs
-│       ├── error.ejs
-│       └── roadmap.ejs
-│
-├── auth-service/
-│   ├── Dockerfile
-│   └── ...
-│
-├── roadmap-service/
-│   ├── Dockerfile
-│   └── ...
-│
-└── README.md
+├── frontend/            # Node.js frontend + Dockerfile + Jenkinsfile
+├── auth-service/        # Auth service + Dockerfile + Jenkinsfile
+├── roadmap-service/     # Roadmap service + Dockerfile + Jenkinsfile
+├── docker-compose.yml   # Local run with MySQL
+├── terraform/           # Modules: network, server, eks, ecr (+ backend.tf)
+├── ansible/             # Dynamic inventory + playbook + roles
+├── k8s/                 # Kubernetes manifests (namespace, storage, config, workloads, ingress)
+├── vars/                # Jenkins shared library (microservicePipeline.groovy)
+├── argocd/              # ArgoCD Application
+└── screenshots/         # Proof of execution, grouped by task
 ```
 
 ---
 
-## Testing Terraform locally with Floci
+## Task 1 – GitHub repository
 
-The Terraform code in `terraform/` was tested against Floci, a local AWS emulator, instead of a real AWS account.
+Repository: `sofiabahaa20/CloudDevOpsProject`.
 
-**Run Floci** (Docker): start the `floci/floci` and `floci/floci-ui` containers (API on port 4566, UI on port 4500).
+- `main` holds the project source and the default manifests.
+- `floci-test` is the branch used for the local demo: Jenkins pushes the updated image tags there and ArgoCD syncs from it, so `main` stays untouched by the pipelines.
 
-**Apply the project on Floci:**
+---
+
+## Task 2 – Docker and Docker Compose
+
+Each service has its own `Dockerfile`. `docker-compose.yml` runs the four containers (frontend, auth, roadmap, MySQL) on one network with health checks, and `depends_on` conditions so that MySQL starts first, then the backend services, then the frontend. The frontend is published on host port `3001`.
+
+```bash
+docker compose up -d
+docker compose ps
+```
+
+| | |
+| --- | --- |
+| ![compose up](screenshots/02-docker-compose/01-compose-up-healthy.png) | ![compose ps](screenshots/02-docker-compose/02-compose-ps.png) |
+| ![login](screenshots/02-docker-compose/03-app-login-page.png) | ![roadmap](screenshots/02-docker-compose/04-app-after-login.png) |
+
+All four containers become healthy, and registering and logging in works end to end (frontend → auth → MySQL, then the roadmap page).
+
+---
+
+## Task 3 – Terraform (on Floci)
+
+The `terraform/` directory contains four modules: `network`, `server` (Jenkins EC2 instance), `eks` and `ecr`, plus `versions.tf`, `variables.tf`, `outputs.tf` and `backend.tf` (S3 backend with a DynamoDB lock table, with a placeholder bucket name for real AWS).
+
+Because there was no AWS account, the code was applied to **Floci** using a git-ignored override file (`floci_override.tf`, example committed as `floci_override.tf.example`) that points the provider to Floci and uses local state.
+
+**Result:** 40 resources added: a VPC with public and private subnets, internet gateway, NAT gateway, route tables, network ACLs, the Jenkins security group and EC2 instance, an EKS cluster with 2 node groups, and 3 ECR repositories (`clouddevops-auth`, `clouddevops-roadmap`, `clouddevops-frontend`).
+
+![terraform apply](screenshots/03-terraform/01-terraform-apply-and-outputs.png)
+
+| | |
+| --- | --- |
+| ![ec2](screenshots/03-terraform/02-ec2-instances-jenkins-and-eks-node.png) | ![eks](screenshots/03-terraform/03-eks-cluster.png) |
+| ![ecr](screenshots/03-terraform/04-ecr-repositories.png) | ![vpc](screenshots/03-terraform/05-vpc-security-groups-keypair.png) |
+
+### Running the Terraform on Floci
 
 ```bash
 export AWS_ACCESS_KEY_ID=test AWS_SECRET_ACCESS_KEY=test AWS_DEFAULT_REGION=us-east-1
@@ -563,9 +135,89 @@ terraform init -reconfigure
 terraform apply
 ```
 
-**Result:** 40 resources created: VPC, 2 public and 2 private subnets, internet gateway, NAT gateway, route tables, network ACLs, Jenkins security group, Jenkins EC2 instance, EKS cluster with 2 node groups, and 3 ECR repositories.
-
-**Notes:**
-- `floci_override.tf` is git-ignored. Do not copy it when deploying to real AWS.
+- `floci_override.tf` is git-ignored. Do not use it when deploying to real AWS.
 - For real AWS, set a real S3 bucket name in `backend.tf` and keep the DynamoDB lock table.
 - `jenkins_public_ip` is an address inside Floci's emulated VPC, not a reachable machine.
+
+---
+
+## Task 4 – Ansible
+
+`ansible/` contains:
+
+- `ansible.cfg` and a **dynamic inventory** (`inventory/aws_ec2.yml`, `amazon.aws.aws_ec2` plugin) that selects running instances tagged `Role: jenkins` and groups them as `role_jenkins`.
+- `playbook.yml` which configures the Jenkins server using four roles: `java`, `jenkins`, `docker`, `trivy`.
+
+Tasks listed by `ansible-playbook playbook.yml --list-tasks`: install OpenJDK 17; install Jenkins (prerequisites, apt key, apt repository, install, enable and start); install Docker (enable and start, allow the `jenkins` user to use Docker); install Trivy (prerequisites, apt key, apt repository, install).
+
+![ansible tasks](screenshots/04-ansible/01-playbook-list-tasks.png)
+
+**Status: validated only** (syntax check and task listing). The Jenkins "server" exists only inside Floci's emulation and cannot be reached over SSH, so the playbook was not executed against a live host. The warning `Could not match host pattern` in the screenshot comes from that: no running instance matched while Floci was stopped. The `apt_repository` deprecation warnings come from the installed ansible-core version.
+
+---
+
+## Task 5 – Kubernetes
+
+Manifests in `k8s/` create, in the `ivolve` namespace:
+
+- Namespace `ivolve`
+- StorageClass `ivolve-sc`
+- ConfigMap `ivolve-config` and Secret `ivolve-secret`
+- **StatefulSet `mysql`** with a headless service (`ClusterIP: None`) and a `volumeClaimTemplate`
+- Deployments and ClusterIP services for `auth`, `roadmap` and `frontend`
+- Ingress `frontend-ingress` (nginx) in front of the frontend
+
+Deployed on a local **kind** cluster (`clouddevops`) with **ingress-nginx** installed.
+
+| | |
+| --- | --- |
+| ![pods](screenshots/05-kubernetes/01-namespace-pods-services.png) | ![storage](screenshots/05-kubernetes/02-storageclass-and-pvc.png) |
+| ![sts](screenshots/05-kubernetes/03-statefulset-and-deployments.png) | ![sts describe](screenshots/05-kubernetes/04-statefulset-describe-headless-service.png) |
+| ![cm](screenshots/05-kubernetes/05-configmap-and-secret.png) | ![ingress](screenshots/05-kubernetes/06-ingress-and-curl-200.png) |
+
+---
+
+## Task 6 – Jenkins pipelines and shared library
+
+The pipeline logic lives in a **Jenkins shared library** (`vars/microservicePipeline.groovy`, library name `clouddevops-shared-lib`). Each service has a short `Jenkinsfile` that calls it, so the three pipelines share one definition.
+
+Stages: **Checkout SCM → Build Image → Scan Image (Trivy) → Push Image (ECR) → Delete Image Locally → Update Manifests → Push Manifests**.
+
+- Images are tagged with the build number and pushed to the ECR repositories (served by Floci).
+- *Update Manifests* edits the image tag in the service's file under `k8s/`; *Push Manifests* commits it and pushes to the branch `floci-test`, which ArgoCD watches.
+- Three jobs, each "Pipeline script from SCM" on `main`: `auth-service-pipeline`, `roadmap-service-pipeline`, `frontend-pipeline`.
+- Registry endpoint and push branch are overridable through Jenkins global environment variables (`AWS_ENDPOINT_URL`, `ECR_REGISTRY`, `GIT_PUSH_BRANCH`), which is how the same code runs against Floci or real AWS.
+
+| | |
+| --- | --- |
+| ![auth](screenshots/06-jenkins/01-auth-service-pipeline.png) | ![roadmap](screenshots/06-jenkins/02-roadmap-service-pipeline.png) |
+| ![frontend](screenshots/06-jenkins/03-frontend-pipeline.png) | ![ecr](screenshots/06-jenkins/04-ecr-images-after-pipelines.png) |
+
+---
+
+## Task 7 – ArgoCD
+
+`argocd/application.yaml` defines the `clouddevops` Application: repository `CloudDevOpsProject`, target revision `floci-test`, path `k8s`, destination namespace `ivolve`, **automated sync** with `CreateNamespace`.
+
+The history shows the GitOps loop working: Jenkins pushed a manifest commit (`Update frontend image to 1`) and ArgoCD synced it automatically; a later manual commit to the same branch was also synced automatically.
+
+| | |
+| --- | --- |
+| ![apps](screenshots/07-argocd/01-applications-healthy-synced.png) | ![summary](screenshots/07-argocd/02-app-summary.png) |
+| ![tree 1](screenshots/07-argocd/03-resource-tree-part1.png) | ![tree 2](screenshots/07-argocd/04-resource-tree-part2.png) |
+| ![history](screenshots/07-argocd/05-history-jenkins-commit-auto-sync.png) | ![cli](screenshots/07-argocd/06-kubectl-application-status.png) |
+
+Final state: **Healthy** and **Synced** (13 resources).
+
+---
+
+## Notes and limitations
+
+These are listed explicitly so the results are not misread:
+
+1. **Floci instead of AWS.** Terraform was applied to the Floci emulator, not to a real account. Floci loses its ECR repositories after a VM restart, so they must be recreated (`aws ecr create-repository ...`) before running the pipelines again.
+2. **Images inside kind.** The kind node cannot reach Floci's `localhost:4566` registry. The images running in the cluster (`auth:2`, `frontend:1`, `roadmap:4`) were loaded into kind manually from the earlier Docker Compose builds, so they were **not** pulled from the pipeline-pushed images. The pipelines themselves ran successfully (screenshots in Task 6) and updated the manifests that ArgoCD synced. `mysql:8.4` was loaded the same way.
+3. **StorageClass on `floci-test` only.** `ivolve-sc` uses `rancher.io/local-path` on the `floci-test` branch because the kind cluster has no EBS CSI driver. The default manifests on `main` keep the AWS EBS provisioner for a real cluster.
+4. **Ansible not executed against a live host** (see Task 4).
+5. **Kubernetes ingress** needed ingress-nginx to be installed on kind for the Ingress to get an address.
+6. For a real AWS deployment: set a real S3 backend bucket, remove `floci_override.tf`, use the real ECR registry URL in `ECR_REGISTRY`, and point ArgoCD at `main`.
